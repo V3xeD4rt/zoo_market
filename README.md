@@ -376,7 +376,124 @@ sequenceDiagram
   1. Покупатель в личном кабинете нажимает «Отменить подписку».
   2. Система деактивирует регулярное списание и удаляет привязку токена для данного приюта.
 
+---
 
+---
+
+## ERD-диаграмма (Модель данных)
+
+```mermaid
+erDiagram
+    USERS ||--o{ ORDERS : "оформляет"
+    USERS ||--o{ DONATION_SUBSCRIPTIONS : "подписывается"
+    USERS ||--o{ PET_LISTINGS : "публикует (заводчик)"
+    USERS ||--o{ APPOINTMENTS : "записывается"
+
+    ORDERS ||--|{ ORDER_ITEMS : "содержит"
+    PRODUCTS ||--o{ ORDER_ITEMS : "входит в"
+    CATEGORIES ||--o{ PRODUCTS : "группирует"
+    STORES ||--o{ ORDERS : "точка самовывоза / отгрузки"
+
+    SHELTERS ||--o{ DONATION_SUBSCRIPTIONS : "получает донаты"
+    PARTNERS ||--o{ APPOINTMENTS : "принимает запись"
+
+    USERS {
+        uuid id PK
+        string phone UK "Номер телефона (логин)"
+        string full_name
+        string role "buyer | breeder | admin"
+        int bonus_balance "Баланс бонусов лояльности"
+        timestamp created_at
+    }
+
+    STORES {
+        uuid id PK
+        string city "Город (Дальний Восток / ЦФО)"
+        string address
+        string external_1c_id UK "ID склада в 1С"
+    }
+
+    CATEGORIES {
+        uuid id PK
+        string name "Корма, аксессуары и т.д."
+        uuid parent_id FK
+    }
+
+    PRODUCTS {
+        uuid id PK
+        uuid category_id FK
+        string external_1c_id UK "Артикул в 1С"
+        string name
+        decimal price
+        int stock_quantity "Актуальный остаток"
+    }
+
+    ORDERS {
+        uuid id PK
+        uuid user_id FK
+        uuid store_id FK "Магазин для самовывоза (nullable)"
+        string status "created | paid | delivering | completed | cancelled"
+        string delivery_type "courier | pickup"
+        string delivery_address
+        decimal total_amount
+        int bonus_used
+        string payment_id "ID транзакции в платёжном шлюзе"
+        timestamp created_at
+    }
+
+    ORDER_ITEMS {
+        uuid id PK
+        uuid order_id FK
+        uuid product_id FK
+        int quantity
+        decimal unit_price
+    }
+
+    SHELTERS {
+        uuid id PK
+        string name "Название приюта"
+        string city
+        string bank_details "Реквизиты для перевода"
+        boolean is_verified
+    }
+
+    DONATION_SUBSCRIPTIONS {
+        uuid id PK
+        uuid user_id FK
+        uuid shelter_id FK
+        decimal monthly_amount "Сумма ежемесячного доната"
+        string payment_token "Токен автосписания"
+        string status "active | paused | cancelled"
+        date next_billing_date
+    }
+
+    PET_LISTINGS {
+        uuid id PK
+        uuid breeder_id FK
+        string species "cat | dog"
+        string breed "Порода"
+        decimal price
+        string description
+        string status "active | reserved | sold"
+    }
+
+    PARTNERS {
+        uuid id PK
+        string name "Ветклиника или груминг-салон"
+        string type "vet_clinic | grooming | walking"
+        string city
+        string address
+    }
+
+    APPOINTMENTS {
+        uuid id PK
+        uuid user_id FK
+        uuid partner_id FK
+        string service_name
+        timestamp scheduled_at
+        string status "booked | completed | cancelled"
+    }
+```
 ---
 
 ## Сроки работы
