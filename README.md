@@ -815,73 +815,123 @@ components:
 ## 1. C4 Level 1: System Context Diagram (Диаграмма контекста)
 
 ```mermaid
-C4Context
-    title C4 Level 1: Контекстная диаграмма системы «Зоология»
+flowchart TB
+    %% Стили в цветах C4
+    classDef person fill:#08427b,stroke:#052e56,color:#ffffff,rx:8,ry:8
+    classDef system fill:#1168bd,stroke:#0b4884,color:#ffffff,rx:8,ry:8
+    classDef ext fill:#999999,stroke:#6b6b6b,color:#ffffff,rx:6,ry:6
 
-    Person(buyer, "Покупатель", "Покупает товары, оформляет донаты, записывает питомца на услуги")
-    Person(breeder, "Заводчик", "Публикует объявления о продаже породистых кошек и собак")
-    Person(admin, "Администратор", "Управляет каталогом, акциями и модерацией платформы")
+    %% Уровень 1: Пользователи
+    subgraph Actors ["Пользователи системы"]
+        direction LR
+        buyer["👤 <b>Покупатель</b><br/><i>[Person]</i><br/>Покупает товары, жертвует<br/>приютам, записывает питомца"]
+        breeder["🐕 <b>Заводчик</b><br/><i>[Person]</i><br/>Публикует объявления о продаже<br/>породистых кошек и собак"]
+        admin["🛠 <b>Администратор</b><br/><i>[Person]</i><br/>Управляет каталогом,<br/>акциями и модерацией"]
+    end
 
-    System(zoology, "Платформа «Зоология»", "Веб-приложение и облачный бэкенд для продажи зоотоваров и зоо-услуг")
+    %% Уровень 2: Целевая система
+    zoology["🐾 <b>Платформа «Зоология»</b><br/><i>[Software System]</i><br/>Веб-сайт и облачный бэкенд для<br/>продажи зоотоваров и зоо-услуг"]
 
-    System_Ext(onec, "1С (Учётная система)", "Учёт товаров, цен и остатков в 20 офлайн-магазинах")
-    System_Ext(paygw, "Платёжный шлюз", "Онлайн-оплата заказов и рекуррентные списания донатов")
-    System_Ext(delivery, "Курьерская служба", "Расчёт стоимости и доставка заказов курьером")
-    System_Ext(vetmis, "МИС Ветклиник", "Внешние системы партнёрских ветеринарных клиник")
-    System_Ext(fund, "Банк / Счета приютов", "Расчётные счета приютов для перевода пожертвований")
-    System_Ext(notif, "Сервис Push / SMS", "Отправка кодов авторизации, чеков и статусов заказов")
+    %% Уровень 3: Внешние системы
+    subgraph External ["Внешние системы (Интеграции)"]
+        direction LR
+        onec["🏢 <b>1С (Учёт)</b><br/><i>[External]</i><br/>Остатки и цены<br/>20 магазинов"]
+        paygw["💳 <b>Платёжный шлюз</b><br/><i>[External]</i><br/>Онлайн-оплата и<br/>рекуррентные донаты"]
+        delivery["📦 <b>Курьерская служба</b><br/><i>[External]</i><br/>Расчёт и доставка<br/>заказов курьером"]
+        vetmis["🏥 <b>МИС Ветклиник</b><br/><i>[External]</i><br/>Системы партнёрских<br/>ветклиник"]
+        fund["❤ <b>Счета приютов</b><br/><i>[External]</i><br/>Перевод ежемесячных<br/>пожертвований"]
+        notif["📲 <b>Сервис Push / SMS</b><br/><i>[External]</i><br/>Коды входа, чеки и<br/>статусы заказов"]
+    end
 
-    Rel(buyer, zoology, "Заказывает товары, жертвует приютам, записывается на услуги", "HTTPS")
-    Rel(breeder, zoology, "Размещает объявления о животных", "HTTPS")
-    Rel(admin, zoology, "Администрирует платформу", "HTTPS")
+    %% Связи пользователей с системой
+    buyer -->|HTTPS| zoology
+    breeder -->|HTTPS| zoology
+    admin -->|HTTPS| zoology
 
-    Rel(zoology, onec, "Синхронизирует каталог и резервирует остатки", "REST / XML")
-    Rel(zoology, paygw, "Проводит онлайн-платежи и автосписания", "REST / Webhooks")
-    Rel(zoology, delivery, "Создаёт заявки на доставку", "REST API")
-    Rel(zoology, vetmis, "Передаёт данные о записи на приём", "REST API")
-    Rel(zoology, fund, "Перечисляет ежемесячные донаты", "Payment API")
-    Rel(zoology, notif, "Отправляет SMS и Push-уведомления", "REST API")
+    %% Связи системы с внешним миром
+    zoology -->|REST / XML| onec
+    zoology -->|REST / Webhooks| paygw
+    zoology -->|REST API| delivery
+    zoology -->|REST API| vetmis
+    zoology -->|Payment API| fund
+    zoology -->|REST API| notif
+
+    %% Применение стилей
+    class buyer,breeder,admin person
+    class zoology system
+    class onec,paygw,delivery,vetmis,fund,notif ext
+
 ```
 ## 2. C4 Level 2: Диаграмма контейнеров
 
 ```mermaid
-C4Container
-    title C4 Level 2: Диаграмма контейнеров системы «Зоология» (Облако)
+flowchart TB
+    %% Стили в цветах C4
+    classDef person fill:#08427b,stroke:#052e56,color:#ffffff,rx:8,ry:8
+    classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff,rx:6,ry:6
+    classDef db fill:#438dd5,stroke:#2e6295,color:#ffffff
+    classDef ext fill:#999999,stroke:#6b6b6b,color:#ffffff,rx:6,ry:6
 
-    Person(buyer, "Покупатель", "Веб-браузер (ПК / смартфон)")
-    Person(breeder, "Заводчик", "Веб-браузер")
-    Person(admin, "Администратор", "Веб-браузер")
+    %% Уровень 1: Пользователи
+    subgraph Actors ["Пользователи"]
+        direction LR
+        buyer["👤 <b>Покупатель</b><br/><i>[Person]</i><br/>Веб-браузер"]
+        breeder["🐕 <b>Заводчик</b><br/><i>[Person]</i><br/>Веб-браузер"]
+        admin["🛠 <b>Администратор</b><br/><i>[Person]</i><br/>Веб-браузер"]
+    end
 
-    System_Boundary(c1, "Информационная система «Зоология» (Cloud)") {
-        Container(spa, "Web Frontend (SPA / SSR)", "React / Next.js", "Интерфейс интернет-магазина, личный кабинет и админ-панель")
-        Container(api, "Backend API", "Python / FastAPI или Go", "Основная бизнес-логика: заказы, каталог, лояльность, записи")
-        Container(worker, "Background Worker & Scheduler", "Celery / Cron", "Синхронизация с 1С, ежемесячное списание донатов, расчёт рекомендаций")
-        ContainerDb(db, "Основная БД", "PostgreSQL", "Хранение пользователей, заказов, подписок, объявлений и записей")
-        ContainerDb(cache, "Кэш и брокер очередей", "Redis", "Кэширование каталога, хранение SMS-кодов и очередей фоновых задач")
-    }
+    %% Уровень 2: Облачная система «Зоология»
+    subgraph System ["Информационная система «Зоология» (Cloud)"]
+        direction TB
+        spa["🌐 <b>Web Frontend</b><br/><i>[Container: React / Next.js]</i><br/>Интерфейс магазина и ЛК"]
 
-    System_Ext(onec, "1С (20 магазинов)", "Учётная система")
-    System_Ext(paygw, "Платёжный шлюз", "Онлайн-оплата и токены")
-    System_Ext(delivery, "Курьерская служба", "Доставка")
-    System_Ext(vetmis, "МИС Ветклиник", "Запись на приём")
-    System_Ext(notif, "Сервис Push / SMS", "Уведомления")
+        subgraph Core ["Ядро и фоновая обработка"]
+            direction LR
+            api["⚙ <b>Backend API</b><br/><i>[Container: FastAPI / Go]</i><br/>Заказы, каталог, лояльность"]
+            worker["⏱ <b>Background Worker</b><br/><i>[Container: Celery / Cron]</i><br/>Синхронизация 1С, автодонаты"]
+        end
 
-    Rel(buyer, spa, "Использует сайт", "HTTPS")
-    Rel(breeder, spa, "Публикует объявления", "HTTPS")
-    Rel(admin, spa, "Управляет контентом", "HTTPS")
+        subgraph Storage ["Хранилища данных"]
+            direction LR
+            db[("🗄 <b>Основная БД</b><br/><i>[PostgreSQL]</i><br/>Пользователи, заказы, услуги")]
+            cache[("⚡ <b>Кэш и очереди</b><br/><i>[Redis]</i><br/>Каталог, SMS-коды, задачи")]
+        end
+    end
 
-    Rel(spa, api, "Вызывает методы API", "JSON / HTTPS")
-    Rel(api, db, "Читает и записывает данные", "SQL / TCP")
-    Rel(api, cache, "Кэширует запросы и ставит задачи", "RESP / TCP")
-    Rel(worker, cache, "Читает задачи из очереди", "RESP / TCP")
-    Rel(worker, db, "Обновляет остатки, статусы донатов и рекомендации", "SQL / TCP")
+    %% Уровень 3: Внешние системы
+    subgraph External ["Внешние системы и интеграции"]
+        direction LR
+        onec["🏢 <b>1С (20 магазинов)</b><br/><i>[External]</i><br/>Учёт и остатки"]
+        paygw["💳 <b>Платёжный шлюз</b><br/><i>[External]</i><br/>Оплата и автосписания"]
+        delivery["📦 <b>Курьерская служба</b><br/><i>[External]</i><br/>Доставка заказов"]
+        vetmis["🏥 <b>МИС Ветклиник</b><br/><i>[External]</i><br/>Запись на приём"]
+        notif["📲 <b>Сервис Push / SMS</b><br/><i>[External]</i><br/>Уведомления"]
+    end
 
-    Rel(api, paygw, "Создаёт платежи и принимает Webhooks", "HTTPS")
-    Rel(api, delivery, "Оформляет доставку", "HTTPS")
-    Rel(api, vetmis, "Бронирует слоты в клиниках", "HTTPS")
-    Rel(worker, onec, "Выгружает каталог и остатки", "HTTPS")
-    Rel(worker, paygw, "Запускает рекуррентные списания", "HTTPS")
-    Rel(worker, notif, "Отправляет SMS и Push", "HTTPS")
+    %% Связи пользователей
+    buyer & breeder & admin -->|HTTPS| spa
+    spa -->|JSON / HTTPS| api
+
+    %% Внутренние связи
+    api -->|SQL| db
+    api -->|RESP| cache
+    worker -->|Очереди| cache
+    worker -->|SQL| db
+
+    %% Связи с внешними системами
+    api -->|HTTPS| paygw
+    api -->|HTTPS| delivery
+    api -->|HTTPS| vetmis
+    worker -->|REST / XML| onec
+    worker -->|HTTPS| paygw
+    worker -->|HTTPS| notif
+
+    %% Применение стилей
+    class buyer,breeder,admin person
+    class spa,api,worker container
+    class db,cache db
+    class onec,paygw,delivery,vetmis,notif ext
+
 ```
 
 
