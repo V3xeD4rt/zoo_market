@@ -10,8 +10,9 @@
 6. Интеграции
 7. Дорожная карта
 8. Бюджет
-9. UML-диаграмма
-10. Сроки работы
+9. Use Case диаграмма
+10. Sequence-диаграммы
+11. Сроки работы
 
 ---
 
@@ -122,7 +123,7 @@
 
 ---
 
-## UML-диаграмма
+## Use Case диаграмма
 
 ```mermaid
 flowchart LR
@@ -224,6 +225,86 @@ flowchart LR
     class buyer,admin,breeder actor
     class paygw,vetmis,deliverysvc,fund,ones,notif external
     class uc_browse,uc_rec,uc_cart,uc_order,uc_pay,uc_delivery,uc_donate_sub,uc_donate_pay,uc_pub_pet,uc_book_pet,uc_vet,uc_service,uc_auth,uc_bonus,uc_catalog,uc_sync usecase
+```
+
+---
+
+## Sequence-диаграммы
+
+### 1. Оформление и онлайн-оплата заказа
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Buyer as 👤 Покупатель
+    participant Web as 🌐 Веб-сайт «Зоология»
+    participant Backend as ⚙ Backend API
+    participant OneC as 🗄 1С (Учёт)
+    participant PayGW as 💳 Платёжный шлюз
+    participant Delivery as 📦 Курьерская служба
+    participant Notif as 📲 Сервис Push/SMS
+
+    Buyer->>Web: Переходит к оформлению заказа (выбирает доставку)
+    Web->>Backend: POST /orders (корзина, адрес, способ получения)
+    Backend->>OneC: Проверить и зарезервировать остатки товаров
+    
+    alt Товаров достаточно на складе
+        OneC-->>Backend: Резерв подтверждён
+        Backend->>PayGW: Создать платёжную сессию (сумма заказа)
+        PayGW-->>Backend: Ссылка на форму оплаты (payment_url)
+        Backend-->>Web: Редирект на оплату
+        Web-->>Buyer: Отображает страницу оплаты
+        
+        Buyer->>PayGW: Вводит данные карты и подтверждает платёж
+        PayGW-->>Backend: Webhook: Оплата прошла успешно (status: paid)
+        
+        par Параллельные задачи после оплаты
+            Backend->>OneC: Подтвердить списание зарезервированного товара
+            Backend->>Delivery: Создать заявку на доставку курьером
+            Delivery-->>Backend: Трек-номер и время доставки
+            Backend->>Notif: Отправить SMS/Push с чеком и номером заказа
+            Notif-->>Buyer: Уведомление: «Заказ оплачен и передан в доставку»
+        end
+        
+        Backend-->>Web: Обновить статус заказа на «Оплачен»
+        Web-->>Buyer: Показывает экран успешного заказа
+    else Товара нет в наличии
+        OneC-->>Backend: Ошибка: недостаточно остатков
+        Backend-->>Web: Ошибка 409 (указать, какой товар закончился)
+        Web-->>Buyer: Предлагает скорректировать корзину
+    end
+```
+
+### 2. Подписка на регулярный донат в приют
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Buyer as 👤 Покупатель
+    participant Web as 🌐 Веб-сайт «Зоология»
+    participant Backend as ⚙ Backend API
+    participant PayGW as 💳 Платёжный шлюз
+    participant Fund as ❤ Счёт приюта / Фонда
+    participant Notif as 📲 Сервис Push/SMS
+
+    Buyer->>Web: Выбирает приют, сумму и нажимает «Помогать ежемесячно»
+    Web->>Backend: POST /donations/subscriptions (shelter_id, amount)
+    Backend->>PayGW: Инициализировать рекуррентный платёж (первое списание + токен)
+    PayGW-->>Web: Форма привязки карты и оплаты
+    Buyer->>PayGW: Подтверждает платёж и согласие на автосписание
+    
+    PayGW-->>Backend: Webhook: Успешно (payment_token, status: active)
+    Backend->>Fund: Перечислить сумму пожертвования на реквизиты приюта
+    Fund-->>Backend: Подтверждение зачисления
+    Backend->>Notif: Отправить уведомление об оформлении подписки
+    Notif-->>Buyer: Push/SMS: «Спасибо! Подписка на помощь приюту активна»
+    Backend-->>Web: Отобразить статус активной подписки
+    
+    Note over Backend, PayGW: Через 1 месяц (по расписанию Cron / Scheduler)
+    Backend->>PayGW: Автосписание по сохранённому payment_token
+    PayGW-->>Backend: Успешное списание
+    Backend->>Fund: Перевод средств в приют
+    Backend->>Notif: Отправить чек о ежемесячном списании
 ```
 
 ---
