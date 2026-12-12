@@ -126,93 +126,104 @@
 
 ```mermaid
 flowchart LR
+    %% Основные акторы (слева)
     buyer["👤 Покупатель"]
-    admin["🛠 Администратор"]
     breeder["🐕 Заводчик"]
-    courier["🚚 Курьер"]
+    admin["🛠 Администратор"]
 
+    %% Внешние системы и акторы (справа)
     paygw["💳 Платёжный<br/>шлюз"]
-    vetmis["🏥 МИС<br/>Ветклиники"]
     deliverysvc["📦 Курьерская<br/>служба"]
-    fund["❤️ Фонд /<br/>Приют"]
-    ones["🗄 1С"]
+    ones["🗄 1С (Учёт)"]
+    vetmis["🏥 МИС<br/>Ветклиники"]
+    fund["❤ Фонд /<br/>Приют"]
+    notif["📲 Сервис<br/>Push / SMS"]
 
-    subgraph system["Интернет-магазин «Зоология»"]
+    subgraph system["Информационная система «Зоология»"]
         direction TB
 
         subgraph S1["Каталог и поиск"]
-            f1["Показывает<br/>товары"]
-            f2["Ищет и<br/>фильтрует"]
+            uc_browse(["Просмотр и поиск<br/>товаров"])
+            uc_rec(["Получение персональных<br/>рекомендаций"])
         end
 
         subgraph S2["Заказ и оплата"]
-            f3["Собирает<br/>корзину"]
-            f4["Принимает<br/>оплату"]
-            f5["Оформляет<br/>доставку"]
+            uc_cart(["Управление корзиной"])
+            uc_order(["Оформление заказа"])
+            uc_pay(["Онлайн-оплата заказа"])
+            uc_delivery(["Оформление доставки<br/>или самовывоза"])
         end
 
         subgraph S3["Донаты"]
-            f6["Выбор<br/>приюта"]
-            f7["Списывает<br/>донат"]
+            uc_donate_sub(["Настройка ежемесячного<br/>доната в приют"])
+            uc_donate_pay(["Автосписание<br/>пожертвования"])
         end
 
-        subgraph S4["Животные"]
-            f8["Публикует<br/>объявления"]
-            f9["Бронирует<br/>животное"]
+        subgraph S4["Продажа животных"]
+            uc_pub_pet(["Публикация объявления<br/>о продаже животного"])
+            uc_book_pet(["Просмотр и бронирование<br/>животного"])
         end
 
-        subgraph S5["Ветеринария<br/>и услуги"]
-            f10["Запись в<br/>ветклинику"]
-            f11["Запись<br/>на услуги"]
+        subgraph S5["Ветеринария и услуги"]
+            uc_vet(["Запись в партнёрскую<br/>ветклинику"])
+            uc_service(["Запись на услуги<br/>(стрижка, выгул)"])
         end
 
-        subgraph S6["Клиентские<br/>механики"]
-            f12["Идентификация<br/>по телефону"]
-            f13["Начисляет<br/>бонусы"]
-            f14["Формирует<br/>рекомендации"]
+        subgraph S6["Клиент и лояльность"]
+            uc_auth(["Авторизация по номеру<br/>телефона"])
+            uc_bonus(["Начисление и списание<br/>бонусов"])
         end
 
         subgraph S7["Администрирование"]
-            f16["Управляет<br/>каталогом"]
-            f17["Настраивает<br/>акции"]
-            f18["Синхронизация<br/>с 1С"]
+            uc_catalog(["Управление каталогом<br/>и акциями"])
+            uc_sync(["Синхронизация остатков<br/>и цен с 1С"])
         end
     end
 
-    buyer --> f2
-    buyer --> f3
-    buyer --> f6
-    buyer --> f8
-    buyer --> f10
-    buyer --> f11
-    buyer --> f12
-    buyer --> f13
-    buyer --> f14
+    %% Связи Покупателя
+    buyer --> uc_auth
+    buyer --> uc_browse
+    buyer --> uc_cart
+    buyer --> uc_order
+    buyer --> uc_donate_sub
+    buyer --> uc_book_pet
+    buyer --> uc_vet
+    buyer --> uc_service
+    buyer --> uc_bonus
 
-    admin --> f16
-    admin --> f17
-    admin --> f18
+    %% Связи Заводчика
+    breeder --> uc_auth
+    breeder --> uc_pub_pet
 
-    breeder --> f8
-    courier --> f5
+    %% Связи Администратора
+    admin --> uc_catalog
+    admin --> uc_sync
 
-    f1 --> f2
-    f3 --> f4
-    f3 --> f5
-    f6 --> f7
-    f4 --> paygw
-    f5 --> deliverysvc
-    f7 --> fund
-    f10 --> vetmis
-    f18 --> ones
-    f13 --> f14
+    %% Отношения между Use Case (UML include / extend)
+    uc_order -.->|"&lt;&lt;include&gt;&gt;"| uc_pay
+    uc_order -.->|"&lt;&lt;include&gt;&gt;"| uc_delivery
+    uc_order -.->|"&lt;&lt;extend&gt;&gt;"| uc_bonus
+    uc_browse -.->|"&lt;&lt;extend&gt;&gt;"| uc_rec
+    uc_donate_sub -.->|"&lt;&lt;include&gt;&gt;"| uc_donate_pay
 
-    classDef actor fill:#f9f,stroke:#333,stroke-width:2px
+    %% Связи с внешними системами
+    uc_pay --> paygw
+    uc_donate_pay --> paygw
+    uc_donate_pay --> fund
+    uc_delivery --> deliverysvc
+    uc_vet --> vetmis
+    uc_sync --> ones
+    uc_auth --> notif
+    uc_order --> notif
+
+    %% Стилизация
+    classDef actor fill:#f3e5f5,stroke:#6a1b9a,stroke-width:2px
     classDef external fill:#fff3e0,stroke:#e65100,stroke-width:1.5px
     classDef usecase fill:#e1f5fe,stroke:#0288d1,stroke-width:1px
-    class buyer,admin,breeder,courier actor
-    class paygw,vetmis,deliverysvc,fund,ones external
-    class f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13,f14,f16,f17,f18 usecase
+
+    class buyer,admin,breeder actor
+    class paygw,vetmis,deliverysvc,fund,ones,notif external
+    class uc_browse,uc_rec,uc_cart,uc_order,uc_pay,uc_delivery,uc_donate_sub,uc_donate_pay,uc_pub_pet,uc_book_pet,uc_vet,uc_service,uc_auth,uc_bonus,uc_catalog,uc_sync usecase
 ```
 
 ---
