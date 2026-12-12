@@ -496,6 +496,395 @@ erDiagram
 ```
 ---
 
+## OpenAPI
+
+```yaml
+openapi: 3.0.3
+info:
+  title: Zoology E-Commerce & Pet Platform API
+  version: 1.0.0
+  description: >
+    REST API информационной системы «Зоология»: интернет-магазин зоотоваров,
+    регулярные донаты в приюты, объявления заводчиков, запись в ветклиники и на услуги.
+
+servers:
+  - url: https://zoology-shop.ru
+    description: Production сервер (Облачная инфраструктура)
+
+tags:
+  - name: Auth
+    description: Авторизация по номеру телефона и профиль клиента
+  - name: Catalog
+    description: Каталог зоотоваров (синхронизация с 1С)
+  - name: Orders
+    description: Оформление заказов и онлайн-оплата
+  - name: Donations
+    description: Ежемесячные подписки на донаты в приюты
+  - name: Services
+    description: Запись в ветклиники, услуги и покупка животных
+
+paths:
+  /auth/send-code:
+    post:
+      tags: [Auth]
+      summary: Отправить SMS-код для входа по номеру телефона
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone:
+                  type: string
+                  example: "+79991234567"
+      responses:
+        '200':
+          description: SMS-код отправлен
+
+  /products:
+    get:
+      tags: [Catalog]
+      summary: Получить список товаров из каталога
+      parameters:
+        - name: category_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Поиск по ключевым словам
+      responses:
+        '200':
+          description: Список товаров
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+  /orders:
+    post:
+      tags: [Orders]
+      summary: Оформить заказ и получить ссылку на онлайн-оплату
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '201':
+          description: Остатки зарезервированы в 1С, создана платёжная сессия
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateOrderResponse'
+        '409':
+          description: Недостаточно товара на складе (отказ от 1С)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /donations/subscriptions:
+    post:
+      tags: [Donations]
+      summary: Оформить ежемесячную подписку на донат в приют
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDonationSubRequest'
+      responses:
+        '201':
+          description: Рекуррентный платёж инициализирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateDonationSubResponse'
+        '400':
+          description: Некорректная сумма или приют не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /pets:
+    get:
+      tags: [Services]
+      summary: Получить список объявлений о продаже породистых животных
+      parameters:
+        - name: species
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [cat, dog]
+          description: Вид животного (кошка или собака)
+      responses:
+        '200':
+          description: Список объявлений от заводчиков
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PetListing'
+
+  /appointments:
+    post:
+      tags: [Services]
+      summary: Записаться в партнёрскую ветклинику или на услугу (стрижка, выгул)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAppointmentRequest'
+      responses:
+        '201':
+          description: Запись успешно создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentResponse'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Product:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "Корм сухой для стерилизованных кошек, 2 кг"
+        price:
+          type: number
+          example: 1850.00
+        stock_quantity:
+          type: integer
+          example: 14
+
+    CreateOrderRequest:
+      type: object
+      required: [delivery_type, items]
+      properties:
+        delivery_type:
+          type: string
+          enum: [courier, pickup]
+        delivery_address:
+          type: string
+          example: "г. Южно-Сахалинск, ул. Ленина, д. 120"
+        store_id:
+          type: string
+          format: uuid
+          nullable: true
+        bonus_to_use:
+          type: integer
+          default: 0
+        items:
+          type: array
+          items:
+            type: object
+            required: [product_id, quantity]
+            properties:
+              product_id:
+                type: string
+                format: uuid
+              quantity:
+                type: integer
+                minimum: 1
+
+    CreateOrderResponse:
+      type: object
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          example: created
+        total_amount:
+          type: number
+          example: 3450.00
+        payment_url:
+          type: string
+          format: uri
+          example: "https://gateway.ru"
+    CreateDonationSubRequest:
+      type: object
+      required: [shelter_id, monthly_amount]
+      properties:
+        shelter_id:
+          type: string
+          format: uuid
+        monthly_amount:
+          type: number
+          minimum: 100
+          example: 500.00
+
+    CreateDonationSubResponse:
+      type: object
+      properties:
+        subscription_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          example: pending_payment
+        payment_url:
+          type: string
+          format: uri
+          example: "https://gateway.ru"
+
+    PetListing:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        species:
+          type: string
+          enum: [cat, dog]
+        breed:
+          type: string
+          example: "Мейн-кун"
+        price:
+          type: number
+          example: 35000.00
+        description:
+          type: string
+          example: "Котёнок с родословной и прививками"
+
+    CreateAppointmentRequest:
+      type: object
+      required: [partner_id, service_name, scheduled_at]
+      properties:
+        partner_id:
+          type: string
+          format: uuid
+        service_name:
+          type: string
+          example: "Комплексный груминг собаки"
+        scheduled_at:
+          type: string
+          format: date-time
+          example: "2026-10-15T14:00:00+11:00"
+
+    AppointmentResponse:
+      type: object
+      properties:
+        appointment_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          example: booked
+
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: OUT_OF_STOCK
+        message:
+          type: string
+          example: "Недостаточно товара на складе 1С"
+
+```
+---
+## 1. C4 Level 1: System Context Diagram (Диаграмма контекста)
+
+```mermaid
+C4Context
+    title C4 Level 1: Контекстная диаграмма системы «Зоология»
+
+    Person(buyer, "Покупатель", "Покупает товары, оформляет донаты, записывает питомца на услуги")
+    Person(breeder, "Заводчик", "Публикует объявления о продаже породистых кошек и собак")
+    Person(admin, "Администратор", "Управляет каталогом, акциями и модерацией платформы")
+
+    System(zoology, "Платформа «Зоология»", "Веб-приложение и облачный бэкенд для продажи зоотоваров и зоо-услуг")
+
+    System_Ext(onec, "1С (Учётная система)", "Учёт товаров, цен и остатков в 20 офлайн-магазинах")
+    System_Ext(paygw, "Платёжный шлюз", "Онлайн-оплата заказов и рекуррентные списания донатов")
+    System_Ext(delivery, "Курьерская служба", "Расчёт стоимости и доставка заказов курьером")
+    System_Ext(vetmis, "МИС Ветклиник", "Внешние системы партнёрских ветеринарных клиник")
+    System_Ext(fund, "Банк / Счета приютов", "Расчётные счета приютов для перевода пожертвований")
+    System_Ext(notif, "Сервис Push / SMS", "Отправка кодов авторизации, чеков и статусов заказов")
+
+    Rel(buyer, zoology, "Заказывает товары, жертвует приютам, записывается на услуги", "HTTPS")
+    Rel(breeder, zoology, "Размещает объявления о животных", "HTTPS")
+    Rel(admin, zoology, "Администрирует платформу", "HTTPS")
+
+    Rel(zoology, onec, "Синхронизирует каталог и резервирует остатки", "REST / XML")
+    Rel(zoology, paygw, "Проводит онлайн-платежи и автосписания", "REST / Webhooks")
+    Rel(zoology, delivery, "Создаёт заявки на доставку", "REST API")
+    Rel(zoology, vetmis, "Передаёт данные о записи на приём", "REST API")
+    Rel(zoology, fund, "Перечисляет ежемесячные донаты", "Payment API")
+    Rel(zoology, notif, "Отправляет SMS и Push-уведомления", "REST API")
+```
+## 2. C4 Level 2: Диаграмма контейнеров
+
+```mermaid
+C4Container
+    title C4 Level 2: Диаграмма контейнеров системы «Зоология» (Облако)
+
+    Person(buyer, "Покупатель", "Веб-браузер (ПК / смартфон)")
+    Person(breeder, "Заводчик", "Веб-браузер")
+    Person(admin, "Администратор", "Веб-браузер")
+
+    System_Boundary(c1, "Информационная система «Зоология» (Cloud)") {
+        Container(spa, "Web Frontend (SPA / SSR)", "React / Next.js", "Интерфейс интернет-магазина, личный кабинет и админ-панель")
+        Container(api, "Backend API", "Python / FastAPI или Go", "Основная бизнес-логика: заказы, каталог, лояльность, записи")
+        Container(worker, "Background Worker & Scheduler", "Celery / Cron", "Синхронизация с 1С, ежемесячное списание донатов, расчёт рекомендаций")
+        ContainerDb(db, "Основная БД", "PostgreSQL", "Хранение пользователей, заказов, подписок, объявлений и записей")
+        ContainerDb(cache, "Кэш и брокер очередей", "Redis", "Кэширование каталога, хранение SMS-кодов и очередей фоновых задач")
+    }
+
+    System_Ext(onec, "1С (20 магазинов)", "Учётная система")
+    System_Ext(paygw, "Платёжный шлюз", "Онлайн-оплата и токены")
+    System_Ext(delivery, "Курьерская служба", "Доставка")
+    System_Ext(vetmis, "МИС Ветклиник", "Запись на приём")
+    System_Ext(notif, "Сервис Push / SMS", "Уведомления")
+
+    Rel(buyer, spa, "Использует сайт", "HTTPS")
+    Rel(breeder, spa, "Публикует объявления", "HTTPS")
+    Rel(admin, spa, "Управляет контентом", "HTTPS")
+
+    Rel(spa, api, "Вызывает методы API", "JSON / HTTPS")
+    Rel(api, db, "Читает и записывает данные", "SQL / TCP")
+    Rel(api, cache, "Кэширует запросы и ставит задачи", "RESP / TCP")
+    Rel(worker, cache, "Читает задачи из очереди", "RESP / TCP")
+    Rel(worker, db, "Обновляет остатки, статусы донатов и рекомендации", "SQL / TCP")
+
+    Rel(api, paygw, "Создаёт платежи и принимает Webhooks", "HTTPS")
+    Rel(api, delivery, "Оформляет доставку", "HTTPS")
+    Rel(api, vetmis, "Бронирует слоты в клиниках", "HTTPS")
+    Rel(worker, onec, "Выгружает каталог и остатки", "HTTPS")
+    Rel(worker, paygw, "Запускает рекуррентные списания", "HTTPS")
+    Rel(worker, notif, "Отправляет SMS и Push", "HTTPS")
+```
+
+
 ## Сроки работы
 
 > Дата начала проекта: **10 октября 2026**  
