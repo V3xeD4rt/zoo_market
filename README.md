@@ -216,10 +216,10 @@ flowchart LR
     uc_auth --> notif
     uc_order --> notif
 
-    %% Стилизация
-    classDef actor fill:#f3e5f5,stroke:#6a1b9a,stroke-width:2px
-    classDef external fill:#fff3e0,stroke:#e65100,stroke-width:1.5px
-    classDef usecase fill:#e1f5fe,stroke:#0288d1,stroke-width:1px
+    %% Стилизация с принудительным чёрным текстом для светлой и тёмной темы GitHub
+    classDef actor fill:#f3e5f5,stroke:#6a1b9a,stroke-width:2px,color:#111111
+    classDef external fill:#fff3e0,stroke:#e65100,stroke-width:1.5px,color:#111111
+    classDef usecase fill:#e1f5fe,stroke:#0288d1,stroke-width:1px,color:#111111
 
     class buyer,admin,breeder actor
     class paygw,vetmis,deliverysvc,fund,ones,notif external
